@@ -192,12 +192,6 @@
         "category": "Monitoring"
     },
     {
-        "name": "Scrutiny",
-        "url": "http://192.168.0.108:8080",
-        "icon": "fa-hard-drive",
-        "category": "Monitoring"
-    },
-    {
         "name": "Cockpit (drogon)",
         "url": "https://192.168.0.104:9090",
         "icon": "fa-server",
