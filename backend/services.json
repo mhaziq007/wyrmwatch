@@ -190,41 +190,5 @@
         "url": "http://192.168.0.108:8888",
         "icon": "fa-file-lines",
         "category": "Monitoring"
-    },
-    {
-        "name": "Cockpit (drogon)",
-        "url": "https://192.168.0.104:9090",
-        "icon": "fa-server",
-        "category": "Servers"
-    },
-    {
-        "name": "Cockpit (griffin)",
-        "url": "https://192.168.0.105:9090",
-        "icon": "fa-server",
-        "category": "Servers"
-    },
-    {
-        "name": "Cockpit (norbert1)",
-        "url": "https://192.168.0.107:9090",
-        "icon": "fa-server",
-        "category": "Servers"
-    },
-    {
-        "name": "Cockpit (norbert2)",
-        "url": "https://192.168.0.106:9090",
-        "icon": "fa-server",
-        "category": "Servers"
-    },
-    {
-        "name": "Cockpit (norbert3)",
-        "url": "https://192.168.0.108:9090",
-        "icon": "fa-server",
-        "category": "Servers"
-    },
-    {
-        "name": "Cockpit (pegasus)",
-        "url": "https://192.168.0.100:9090",
-        "icon": "fa-server",
-        "category": "Servers"
     }
 ]
