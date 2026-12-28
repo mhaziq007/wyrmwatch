@@ -13,6 +13,7 @@ function start() {
     if (hasPanel('router') || hasPanel('netalertx')) {
         import('./network-panel.js').then(m => m.startNetworkPanels());
     }
+    if (hasPanel('nativespeed')) import('./speed-panel.js').then(m => m.startNativeSpeedPanel());
     if (hasPanel('speedtest')) import('./speed-panel.js').then(m => m.startSpeedPanel());
     connectStream({});   // keeps the topbar's link indicator honest
 }

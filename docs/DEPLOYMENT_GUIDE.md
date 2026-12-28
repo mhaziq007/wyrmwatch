@@ -659,6 +659,31 @@ Keep that port off the internet: anyone who can reach it can use it.
 The GPU box needs nothing: the agent on a machine with an NVIDIA card reads
 `nvidia-smi` on its own.
 
+### 5.2c-10b Speed tests without Speedtest Tracker
+The dashboard can measure the internet connection itself, from the machine it
+runs on. Install one of these there, so that the service's `PATH` has it
+(`/usr/local/bin` does):
+
+- **librespeed-cli** (LGPL-3.0): unpack the binary for your machine from its
+  [releases](https://github.com/librespeed/speedtest-cli/releases) into
+  `/usr/local/bin`. Nothing to accept.
+- **Ookla's Speedtest CLI** (`speedtest`): follow
+  [its instructions](https://www.speedtest.net/apps/cli). It is closed source,
+  licensed for personal, non-commercial use, and sends each result to Ookla.
+  The dashboard runs it only after an admin accepts its licence in Settings.
+  The `speedtest-cli` package of Debian and Ubuntu is a different, older tool
+  and is not used, even though it installs a `speedtest` command too.
+
+Then, under **Settings → Speed tests**, choose the tool, press **Check the
+tool**, turn the tests on and save. **Run a test** is on the Network page.
+
+There is no schedule until you choose one. A test fills the connection for
+about half a minute: roughly 40 MB on a 10 Mbps line, 400 MB at 100 Mbps and
+4 GB at 1 Gbps, so every hour at 100 Mbps is about 280 GB a month.
+
+Speedtest Tracker can stay connected beside it. The two histories are separate,
+and Speedtest Tracker's is not copied over.
+
 ### 5.2c-11 Speedtest Tracker, Navidrome and Explo
 **Speedtest Tracker** (Network page): in Speedtest Tracker, open **API Tokens**
 and make a token with **results:read**; under **Settings → Speedtest Tracker**

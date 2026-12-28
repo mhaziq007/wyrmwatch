@@ -82,6 +82,7 @@
             <a href="#omniroute">OmniRoute</a>
             <a href="#openwebui">Open WebUI</a>
             <a href="#ollama">Ollama</a>
+            <a href="#nativespeed">Speed tests</a>
             <a href="#speedtest">Speedtest Tracker</a>
             <a href="#navidrome">Navidrome</a>
             <a href="#explo">Explo</a>
@@ -906,6 +907,71 @@
                     <p class="settings__status" id="ollama-form-status" hidden></p>
                     <div class="set__actions">
                         <button type="button" class="btn btn--quiet" id="ollama-test">Test the connection</button>
+                        <button type="submit" class="btn">Save</button>
+                    </div>
+                </form>
+                </div>
+            </section>
+
+            <section class="set" aria-labelledby="nativespeed">
+                <header class="set__head">
+                    <h2 class="set__title" id="nativespeed">Speed tests</h2>
+                    <p class="set__sub">The dashboard measures the internet connection itself, from the machine it runs on, and shows 30 days of tests on the Network page. Speedtest Tracker is not needed.</p>
+                </header>
+                <div class="set__body">
+                <form class="set__form" id="nativespeed-form" autocomplete="off">
+                    <ol class="channel__steps">
+                        <li>Install a test tool on the dashboard's machine: <a href="https://github.com/librespeed/speedtest-cli/releases" target="_blank" rel="noopener">librespeed-cli</a> (open source) or <a href="https://www.speedtest.net/apps/cli" target="_blank" rel="noopener">Ookla's Speedtest CLI</a> (closed source, for personal, non-commercial use).</li>
+                        <li>Choose it here and check that the dashboard finds it. The check does not run a speed test.</li>
+                    </ol>
+                    <label class="check"><input type="checkbox" id="nativespeed-enabled"><span>Let the dashboard run speed tests</span></label>
+                    <div class="field">
+                        <label for="nativespeed-tool">Test tool</label>
+                        <select id="nativespeed-tool">
+                            <option value="librespeed">LibreSpeed (librespeed-cli)</option>
+                            <option value="ookla">Ookla Speedtest (speedtest)</option>
+                        </select>
+                        <p class="field__hint">Each tool keeps its own history and usual speed, as they do not measure alike.</p>
+                    </div>
+                    <div id="nativespeed-licence" hidden>
+                        <label class="check"><input type="checkbox" id="nativespeed-accept"><span>I accept Ookla's licence, terms of use and privacy policy</span></label>
+                        <p class="field__hint">Ookla's tool sends each result to Ookla. Read its <a href="https://www.speedtest.net/about/eula" target="_blank" rel="noopener">licence</a>, <a href="https://www.speedtest.net/about/terms" target="_blank" rel="noopener">terms</a> and <a href="https://www.speedtest.net/about/privacy" target="_blank" rel="noopener">privacy policy</a> first.</p>
+                    </div>
+                    <div class="field">
+                        <label for="nativespeed-every">Run a test</label>
+                        <select id="nativespeed-every">
+                            <option value="0">Only when I ask</option>
+                            <option value="1">Every hour</option>
+                            <option value="3">Every 3 hours</option>
+                            <option value="6">Every 6 hours</option>
+                            <option value="12">Every 12 hours</option>
+                            <option value="24">Every day</option>
+                        </select>
+                        <p class="field__hint">Each test fills the connection for about half a minute and uses data: about 40 MB on a 10 Mbps line, 400 MB at 100 Mbps, and 4 GB at 1 Gbps. Mind a data cap. With a schedule and no test yet, the first runs within a minute.</p>
+                    </div>
+                    <div class="field">
+                        <label for="nativespeed-slow">A test counts as slow under</label>
+                        <select id="nativespeed-slow">
+                            <option value="25">25% of the usual download</option>
+                            <option value="40">40% of the usual download</option>
+                            <option value="50">50% of the usual download</option>
+                            <option value="60">60% of the usual download</option>
+                            <option value="75">75% of the usual download</option>
+                        </select>
+                        <p class="field__hint">The usual is the median of the last 30 days' tests.</p>
+                    </div>
+                    <div class="field">
+                        <label for="nativespeed-alerts">Speed alerts</label>
+                        <select id="nativespeed-alerts">
+                            <option value="notify">Alert and notify me</option>
+                            <option value="quiet">Alerts page only, no notification</option>
+                            <option value="off">Don't alert</option>
+                        </select>
+                        <p class="field__hint">The latest test failing, or coming in slow, until a test is fine again.</p>
+                    </div>
+                    <p class="settings__status" id="nativespeed-form-status" hidden></p>
+                    <div class="set__actions">
+                        <button type="button" class="btn btn--quiet" id="nativespeed-test">Check the tool</button>
                         <button type="submit" class="btn">Save</button>
                     </div>
                 </form>

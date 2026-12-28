@@ -157,7 +157,9 @@ def fetch(url: str, token: str, now: float) -> dict:
 def summary(results: List[dict]) -> dict:
     """The last 30 days' medians, from the tests that completed."""
     done = [r for r in results if r["ok"] and r["down"] is not None]
-    med = (lambda key: statistics.median([r[key] for r in done if r[key] is not None]) if done else None)
+    def med(key):
+        values = [r[key] for r in done if r[key] is not None]
+        return statistics.median(values) if values else None
     return {"tests": len(results), "failed": sum(not r["ok"] for r in results),
             "down": med("down"), "up": med("up"), "ping": med("ping")}
 

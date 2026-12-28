@@ -12,7 +12,7 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** One form. `fields` maps a setting to its element id and kind; `secret`
     is the setting typed into `#<name>-<secret>`, sent only when typed. */
-function wire({ name, title, secret, extraSecret, fields, tested }) {
+function wire({ name, title, secret, extraSecret, fields, tested, filled }) {
     const status = (message, ok) => statusLine($(`${name}-form-status`), message, ok);
     const secretEl = secret ? $(`${name}-${secret}`) : null;
     // A second secret (Navidrome's API key), sent as its snake_case name when typed.
@@ -35,6 +35,7 @@ function wire({ name, title, secret, extraSecret, fields, tested }) {
                 el.value = String(s[key]);
             } else el.value = s[key] ?? '';
         }
+        filled?.(s);
         if (extraEl) {
             extraEl.value = '';
             $(`${name}-${extraSecret}-hint`).hidden = !s[`has_${extraKey}`];
@@ -148,6 +149,19 @@ export function startIntegrationSettings() {
             alerts: ['openwebui-alerts', 'select'],
         },
         tested: (r) => `Connected to Open WebUI ${r.version}. ${plural(r.models, 'model')} to chat with.`,
+    });
+    const tool = $('nativespeed-tool');
+    const showLicence = () => { $('nativespeed-licence').hidden = tool.value !== 'ookla'; };
+    tool.addEventListener('change', showLicence);
+    wire({
+        name: 'nativespeed', title: 'Speed test',
+        fields: {   // the tool is "text": the check needs it as chosen, saved or not
+            enabled: ['nativespeed-enabled', 'check'], tool: ['nativespeed-tool', 'text'],
+            accept_ookla: ['nativespeed-accept', 'check'], every_hours: ['nativespeed-every', 'int'],
+            slow_pct: ['nativespeed-slow', 'percent'], alerts: ['nativespeed-alerts', 'select'],
+        },
+        filled: showLicence,
+        tested: (r) => `Found it: ${r.version}.`,
     });
     wire({
         name: 'speedtest', title: 'Speedtest Tracker', secret: 'token',

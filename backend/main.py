@@ -45,6 +45,7 @@ import omniroute
 import openwebui
 import ollama
 import speedtest
+import nativespeed
 import navidrome
 import explo
 import authelia
@@ -313,6 +314,7 @@ def init_db():
         forecast.create_tables(cursor)
         inventory.create_tables(cursor)
         drives.create_tables(cursor)
+        nativespeed.create_tables(cursor)
 
         existing = {row[1] for row in cursor.execute("PRAGMA table_info(power_log)")}
         for column in FLEET_COLUMNS:
@@ -1425,6 +1427,51 @@ async def poll_speedtest():
 
 speedtest_loop = _loop(poll_speedtest, speedtest.POLL_EVERY, "Speedtest Tracker")
 
+# Tests the dashboard runs itself (nativespeed.py): the Run button and the
+# schedule are the only two things that start one.
+native_speed = nativespeed.Runner()
+_nativespeed_settings_lock = asyncio.Lock()
+_nativespeed_poll_lock = asyncio.Lock()
+
+async def check_native_speed():
+    """The alert on the latest test, from the history."""
+    now = time.time()
+    settings = await asyncio.to_thread(nativespeed.read_settings, DB_PATH)
+    on = nativespeed.ready(settings)
+    results = await asyncio.to_thread(nativespeed.history, DB_PATH, settings["tool"], now) if on else []
+    await handle_alert_events(alert_engine.check_native_speed(now, on, results, settings["slow_pct"],
+                                                              settings["alerts"]))
+
+def start_native_speed(settings: dict, started_by: str) -> bool:
+    """Start a test in the background; False while one is running."""
+    now = time.time()
+    if not native_speed.claim(now):
+        return False
+
+    async def run():
+        try:
+            row = await asyncio.to_thread(native_speed.test, settings, started_by, now)
+            await asyncio.to_thread(nativespeed.record, DB_PATH, row)
+        except Exception as e:
+            print(f"Speed test failed: {e}")
+        finally:
+            native_speed.release()
+        await check_native_speed()
+    _in_background(run())
+    return True
+
+async def poll_native_speed():
+    """Start the scheduled test when it is due."""
+    async with _nativespeed_poll_lock:
+        settings = await asyncio.to_thread(nativespeed.read_settings, DB_PATH)
+        now = time.time()
+        due = nativespeed.next_run(settings, await asyncio.to_thread(nativespeed.last_run, DB_PATH), now)
+        if due is not None and due <= now:
+            start_native_speed(settings, "schedule")
+        await check_native_speed()
+
+native_speed_loop = _loop(poll_native_speed, nativespeed.POLL_EVERY, "speed test")
+
 navidrome_status = navidrome.Status()
 _navidrome_settings_lock = asyncio.Lock()
 _navidrome_poll_lock = asyncio.Lock()
@@ -1721,6 +1768,7 @@ async def startup_event():
     asyncio.create_task(openwebui_loop())
     asyncio.create_task(ollama_loop())
     asyncio.create_task(speedtest_loop())
+    asyncio.create_task(native_speed_loop())
     asyncio.create_task(navidrome_loop())
     asyncio.create_task(explo_loop())
     asyncio.create_task(authelia_loop())
@@ -1730,6 +1778,7 @@ async def startup_event():
     asyncio.create_task(api_updater.check_loop())
 
 async def shutdown_event():
+    native_speed.stop()
     # The loop only saves once a minute; keep the latest reports on a restart.
     await persist_devices_snapshot()
     await asyncio.to_thread(hardware.save, DB_PATH)

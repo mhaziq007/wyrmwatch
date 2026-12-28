@@ -1,4 +1,4 @@
-"""Speedtest Tracker (the Network page), Navidrome and Explo (the Music page),
+"""Speedtest Tracker and the dashboard's own speed tests (the Network page), Navidrome and Explo (the Music page),
 Authelia's sign-ins (the Security page) and the public status page.
 
 Each app has GET/PUT /api/settings/<name> (admin, audited), POST
@@ -19,6 +19,7 @@ from fastapi.responses import Response
 
 import authelia
 import explo
+import nativespeed
 import navidrome
 import speedtest
 import statuspage
@@ -91,6 +92,74 @@ async def test_speedtest(payload: dict, current_user: str = Depends(main.require
         _failed("Speedtest Tracker", e)
     results = data["results"]
     return {"ok": True, "tests": len(results), "latest": results[-1] if results else None}
+
+
+# --- The dashboard's own speed tests ---------------------------------------------------
+
+@router.get("/api/nativespeed")
+async def get_nativespeed(current_user: str = Depends(main.get_current_user)):
+    """The last 30 days of the chosen tool's tests, oldest first, the test
+    running now and the next one due. Never starts a test."""
+    settings = await asyncio.to_thread(nativespeed.read_settings, main.DB_PATH)
+    on, now = nativespeed.ready(settings), time.time()
+    results = await asyncio.to_thread(nativespeed.history, main.DB_PATH, settings["tool"], now) if on else []
+    last = await asyncio.to_thread(nativespeed.last_run, main.DB_PATH) if on else None
+    return {"configured": on, "now": now, "tool": nativespeed.TOOLS[settings["tool"]]["name"],
+            "running": main.native_speed.started, "every_hours": settings["every_hours"],
+            "next": nativespeed.next_run(settings, last, now),
+            "results": results, "summary": speedtest.summary(results) if results else None,
+            "problem": speedtest.problem(results, settings["slow_pct"]) if results else None,
+            "bytes": sum(r["bytes"] or 0 for r in results), "slow_pct": settings["slow_pct"]}
+
+
+@router.post("/api/nativespeed/run", status_code=202)
+async def run_nativespeed(current_user: str = Depends(main.require_admin)):
+    """Start a test now: 202, or 409 while one is running."""
+    settings = await asyncio.to_thread(nativespeed.read_settings, main.DB_PATH)
+    if not nativespeed.ready(settings):
+        _bad("Turn on the dashboard's speed tests under Settings first")
+    if not main.start_native_speed(settings, "manual"):
+        raise HTTPException(status_code=409, detail="A speed test is already running")
+    return {"running": main.native_speed.started}
+
+
+def _nativespeed_fields(payload: dict) -> dict:
+    out = _fields(payload, "", flags=("accept_ookla",), modes=("alerts",))
+    out.pop("url", None)
+    _choice(payload, "tool", tuple(nativespeed.TOOLS), out)
+    for field, choices in (("every_hours", nativespeed.EVERY_CHOICES), ("slow_pct", nativespeed.SLOW_CHOICES)):
+        if isinstance(payload.get(field), bool):         # True == 1, but it is not an hour
+            _bad(f"{field} must be a number")
+        _choice(payload, field, choices, out)
+    return out
+
+
+@router.get("/api/settings/nativespeed")
+async def get_nativespeed_settings(current_user: str = Depends(main.require_admin)):
+    return nativespeed.public_settings(await asyncio.to_thread(nativespeed.read_settings, main.DB_PATH))
+
+
+@router.put("/api/settings/nativespeed")
+async def set_nativespeed_settings(payload: dict, request: Request, current_user: str = Depends(main.require_admin)):
+    """{"enabled", "tool", "accept_ookla", "every_hours", "slow_pct", "alerts"}: the fields present change."""
+    change = _nativespeed_fields(payload)
+    merged = await _typed(nativespeed, change)
+    if merged["enabled"] and merged["tool"] == "ookla" and not merged["accept_ookla"]:
+        _bad("Accept Ookla's licence to test with its tool, or choose LibreSpeed")
+    return await _save(nativespeed, main._nativespeed_settings_lock, change, request, current_user,
+                       "nativespeed_changed", main.check_native_speed,
+                       {"accept_ookla": "Ookla's licence", "every_hours": "schedule", "slow_pct": "slow below"})
+
+
+@router.post("/api/nativespeed/test")
+async def test_nativespeed(payload: dict, current_user: str = Depends(main.require_admin)):
+    """Look for the tool, without running a speed test: {"ok": true, "version": "..."}."""
+    s = await _typed(nativespeed, _nativespeed_fields({k: payload[k] for k in ("tool",) if payload.get(k)}))
+    try:
+        found = await asyncio.to_thread(nativespeed.find, s["tool"])
+    except ApiError as e:
+        _failed(nativespeed.TOOLS[s["tool"]]["name"], e)
+    return {"ok": True, "version": found["version"]}
 
 
 # --- Navidrome ------------------------------------------------------------------------
