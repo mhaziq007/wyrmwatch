@@ -109,12 +109,45 @@ def services(role):
     return [installed(SERVICES[r], lambda n: ("/usr/bin/systemctl", "cat", n + ".service")) for r in roles]
 
 
+def is_agent(process):
+    """Whether a process runs this checkout's agent.py."""
+    import psutil   # with the agent's packages, which the dashboard may lack
+    def real(path):
+        return os.path.normcase(os.path.realpath(path))
+    try:
+        # Its script is the first argument that is not an option (python -u agent.py).
+        name = next((a for a in process.cmdline()[1:] if not a.startswith("-")), "")
+        if os.path.basename(name).lower() != "agent.py":
+            return False
+        path = name if os.path.isabs(name) else os.path.join(process.cwd(), name)
+        return real(path) == real(ROOT / "agent" / "agent.py")
+    except (psutil.Error, OSError):
+        return False
+
+
+def stop_agents():
+    """End every agent of this checkout. Ending the scheduled task closes only its
+    launcher (run-agent.cmd): the agent went on, and reported beside the new one.
+    This helper is a child of that agent and must live on, so no process trees."""
+    import psutil
+    agents = [p for p in psutil.process_iter() if is_agent(p)]
+    for process in agents:
+        try:
+            process.kill()
+        except psutil.NoSuchProcess:
+            pass    # went with its launcher
+    _, alive = psutil.wait_procs(agents, timeout=15)
+    if alive:
+        raise Blocked("The running agent did not stop")
+
+
 def restart(role):
     if platform.system() == "Windows":
         if role != "agent":
             raise Blocked("Windows supports the scheduled agent only")
         task = installed(TASKS, lambda n: ("schtasks.exe", "/Query", "/TN", n))
         run("schtasks.exe", "/End", "/TN", task)
+        stop_agents()
         run("schtasks.exe", "/Run", "/TN", task)
         return
     for service in services(role):

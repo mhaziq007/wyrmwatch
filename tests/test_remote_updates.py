@@ -1,8 +1,11 @@
 """No system services or network hosts are touched in these tests."""
 import importlib.util
+import os
 import shutil
 import sqlite3
 import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -317,6 +320,7 @@ def test_unsigned_and_dirty(repo):
 def test_restart_targets(monkeypatch):
     calls = []
     monkeypatch.setattr(worker, "run", lambda *args: calls.append(args))
+    monkeypatch.setattr(worker, "stop_agents", lambda: None)      # never a real one
     monkeypatch.setattr(worker.platform, "system", lambda: "Linux")
     worker.restart("both")
     assert [c[-1] for c in calls if "restart" in c] == ["wyrmwatch.service", "wyrmwatch-agent.service"]
@@ -324,6 +328,60 @@ def test_restart_targets(monkeypatch):
     worker.restart("agent")
     assert [c[1:] for c in calls if c[0] == "schtasks.exe"] == [
         ("/Query", "/TN", "Wyrmwatch Agent"), ("/End", "/TN", "Wyrmwatch Agent"), ("/Run", "/TN", "Wyrmwatch Agent")]
+
+
+def test_windows_stops_the_old_agent_between_ending_and_starting_the_task(monkeypatch):
+    steps = []
+    monkeypatch.setattr(worker, "run", lambda *args: steps.append(args[1]))
+    monkeypatch.setattr(worker, "stop_agents", lambda: steps.append("stop"))
+    monkeypatch.setattr(worker.platform, "system", lambda: "Windows")
+    worker.restart("agent")
+    assert steps == ["/Query", "/End", "stop", "/Run"]
+
+
+def test_only_this_checkouts_agent_is_stopped(tmp_path, monkeypatch):
+    """Real processes: the agent goes; the update helper it started, and an
+    agent run from another folder, go on."""
+    import psutil
+    here, other = tmp_path / "here/agent", tmp_path / "other/agent"
+    started = tmp_path / "helpers"      # an empty file per helper, named after its pid
+    started.mkdir()
+    for folder in (here, other):
+        folder.mkdir(parents=True)
+    (here / "agent.py").write_text(
+        "import subprocess, sys, time\n"
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"open({str(started)!r} + '/' + str(p.pid), 'w').close()\ntime.sleep(60)\n")
+    (other / "agent.py").write_text("import time; time.sleep(60)")
+    monkeypatch.setattr(worker, "ROOT", tmp_path / "here")
+    agents = [subprocess.Popen([sys.executable, str(here / "agent.py")]),
+              subprocess.Popen([sys.executable, "-u", "agent.py"], cwd=here)]    # as run by hand
+    stranger = subprocess.Popen([sys.executable, str(other / "agent.py")])
+    helpers = []
+    try:
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline and len(list(started.iterdir())) < 2:
+            time.sleep(0.1)
+        helpers = [psutil.Process(int(f.name)) for f in started.iterdir()]
+        worker.stop_agents()
+        assert all(a.wait(timeout=5) is not None for a in agents)
+        assert len(helpers) == 2 and all(h.is_running() for h in helpers) and stranger.poll() is None
+    finally:
+        for process in (*agents, stranger, *helpers):
+            try:
+                process.kill()
+            except (OSError, psutil.Error):
+                pass
+
+
+def test_an_agent_that_will_not_stop_fails_the_update(monkeypatch):
+    """Better the previous version restored than two agents reporting."""
+    import psutil
+    monkeypatch.setattr(worker, "is_agent", lambda p: p.pid == os.getpid())
+    monkeypatch.setattr(psutil.Process, "kill", lambda self: None)
+    monkeypatch.setattr(psutil, "wait_procs", lambda procs, timeout: ([], procs))
+    with pytest.raises(worker.Blocked, match="did not stop"):
+        worker.stop_agents()
 
 
 def test_restart_targets_installs_from_before_the_rename(monkeypatch):
@@ -337,6 +395,7 @@ def test_restart_targets_installs_from_before_the_rename(monkeypatch):
         calls.append(args)
 
     monkeypatch.setattr(worker, "run", run)
+    monkeypatch.setattr(worker, "stop_agents", lambda: None)
     monkeypatch.setattr(worker.platform, "system", lambda: "Linux")
     worker.restart("both")
     assert [c[-1] for c in calls if "restart" in c] == ["homelab-dashboard.service", "homelab-agent.service"]
