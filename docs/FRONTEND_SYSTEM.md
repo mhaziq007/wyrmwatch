@@ -47,7 +47,7 @@ frontend/
                           #   escaped text with only code blocks, `code` and **bold** given form
     ├── gpu.js            # A GPU's meters, figures and processes, for the node drawer and the AI page
     ├── music-page.js     # Controller for music.html; covers through the server (blob-images.js)
-    ├── speed-panel.js    # Network page: the dashboard's own and Speedtest Tracker's tests, drawn as an SVG over 30 days
+    ├── speed-panel.js    # Network page: the dashboard's speed tests, drawn as an SVG over 30 days
     ├── authelia-panel.js # Security page: Authelia's sign-ins per hour, 6 hours or day
     ├── status-page.js    # status.html: the link's token after the # goes in the X-Status-Token header
     ├── tailnet-graph.js  # The tailnet as a star: HTML boxes in a grid, SVG curves drawn over the gaps

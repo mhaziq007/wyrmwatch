@@ -1,4 +1,4 @@
-"""Speedtest Tracker, Navidrome, Explo, Authelia's metrics and the public status
+"""Navidrome, Explo, Authelia's metrics and the public status
 page, read from stand-ins: secrets kept, who sees what, the alerts, and the
 status page's link."""
 
@@ -17,24 +17,14 @@ from fastapi.testclient import TestClient
 import alerting
 import authelia
 import main
-import speedtest
 
 PASSWORD = "first-password"
-ST_TOKEN = "3|" + "s" * 40
 ND_USER, ND_PASS = "dash", "nd-secret"
 EX_USER, EX_PASS = "admin", "explo-secret"
 
 
 def iso(seconds_ago: float) -> str:
     return datetime.fromtimestamp(time.time() - seconds_ago, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
-def result(i, down_mbps, hours_ago, status="completed", up_mbps=40.0):
-    return {"id": i, "status": status, "ping": 12.5, "download": down_mbps * 1e6 / 8, "upload": up_mbps * 1e6 / 8,
-            "healthy": True, "created_at": "2001-01-01 00:00:00",
-            "data": {"timestamp": iso(hours_ago * 3600), "isp": "Fibre Co",
-                     "server": {"name": "Lahore", "location": "Pakistan"},
-                     "interface": {"externalIp": "81.2.69.142"}, **({"message": "No server"} if status == "failed" else {})}}
 
 
 METRICS = """# HELP authelia_authn The number of 1FA authentications processed.
@@ -50,13 +40,9 @@ authelia_request{code="200",method="GET"} 900
 
 
 class Fake:
-    """Speedtest Tracker under /st, Navidrome under /nd, Explo under /ex,
-    Authelia's metrics under /au."""
+    """Navidrome under /nd, Explo under /ex, Authelia's metrics under /au."""
 
     def __init__(self):
-        self.results = [result(i, 300 + i, 48 - i) for i in range(10)]
-        self.max_page = 500
-        self.plain_date_filter, self.st_asked = False, []      # Speedtest Tracker's API_MAX_RESULTS
         self.nd_playing = [{"id": "s1", "title": "Song", "artist": "Band", "album": "Record", "coverArt": "al-1",
                             "duration": 200, "username": "amna", "playerName": "Feishin", "minutesAgo": 0,
                             "positionMs": 61000, "state": "playing", "year": 2020}]
@@ -83,21 +69,9 @@ class Fake:
             def do_GET(self):
                 path, _, query = self.path.partition("?")
                 q = dict(urllib.parse.parse_qsl(query))
-                if path == "/st/api/v1/results":
-                    if self.headers.get("Authorization") != f"Bearer {ST_TOKEN}":
-                        return self.reply(401, {"message": "Unauthenticated."})
-                    assert q["sort"] == "-created_at"
-                    size, number = int(q["page[size]"]), int(q.get("page[number]", 1))
-                    fake.st_asked.append((size, "filter[start_at]" in q))
-                    if size > fake.max_page:
-                        return self.reply(422, {"message": "Validation failed."})
-                    if fake.plain_date_filter and q.get("filter[start_at]", "").startswith(">="):
-                        return self.reply(422, {"message": "Validation failed.", "data": {
-                            "filter.start_at": ["The filter.start at field must be a valid date."]}})
-                    newest = list(reversed(fake.results))
-                    last = max(1, -(-len(newest) // size))
-                    return self.reply(200, {"data": newest[(number - 1) * size:number * size],
-                                            "meta": {"last_page": last}})
+                if path == "/refuses":           # a validation error, as Laravel words one
+                    return self.reply(422, {"message": "Validation failed.", "data": {
+                        "filter.start_at": ["The filter.start at field must be a valid date."]}})
                 if path.startswith("/nd/rest/"):
                     ok = (q.get("u") == ND_USER and q.get("t") == hashlib.md5((ND_PASS + q.get("s", "")).encode()).hexdigest()
                           and q.get("f") == "json")
@@ -190,7 +164,7 @@ def c(tmp_path, monkeypatch):
         pass
     monkeypatch.setattr(main, "deliver", deliver)
     main.init_db()
-    for status in (main.speedtest_status, main.navidrome_status, main.explo_status, main.authelia_status):
+    for status in (main.navidrome_status, main.explo_status, main.authelia_status):
         status.reset()
     main.statuspage_cache.clear()
     engine = main.alert_engine
@@ -216,7 +190,6 @@ def put(c, name, body):
 
 
 def setup_all(c, fake):
-    put(c, "speedtest", {"enabled": True, "url": fake.url + "/st", "token": ST_TOKEN})
     put(c, "navidrome", {"enabled": True, "url": fake.url + "/nd", "username": ND_USER, "password": ND_PASS})
     put(c, "explo", {"enabled": True, "url": fake.url + "/ex", "username": EX_USER, "password": EX_PASS})
     put(c, "authelia", {"enabled": True, "url": fake.url + "/au"})
@@ -225,41 +198,13 @@ def setup_all(c, fake):
 def test_secrets_never_come_back(c, fake):
     setup_all(c, fake)
     put(c, "navidrome", {"api_key": "nd-api-key-123"})
-    dumped = json.dumps([c.get(f"/api/settings/{n}").json() for n in ("speedtest", "navidrome", "explo", "authelia")])
-    for secret in (ST_TOKEN, ND_PASS, EX_PASS, "nd-api-key-123"):
+    dumped = json.dumps([c.get(f"/api/settings/{n}").json() for n in ("navidrome", "explo", "authelia")])
+    for secret in (ND_PASS, EX_PASS, "nd-api-key-123"):
         assert secret not in dumped
     assert c.get("/api/settings/navidrome").json()["has_api_key"] is True
     assert put(c, "navidrome", {"api_key": ""})["has_api_key"] is False
-    for name in ("speedtest", "navidrome", "explo", "authelia", "statuspage"):
+    for name in ("navidrome", "explo", "authelia", "statuspage"):
         assert c.get(f"/api/settings/{name}", headers=viewer(c)).status_code == 403
-
-
-# --- Speedtest Tracker ---------------------------------------------------------------------
-
-def test_speed_tests_with_their_medians_and_no_external_address(c, fake):
-    setup_all(c, fake)
-    data = c.get("/api/speedtest").json()
-    assert len(data["results"]) == 10 and data["results"][-1]["down"] == 309e6
-    assert data["results"][0]["at"] < data["results"][-1]["at"]                # oldest first, by Ookla's time
-    assert data["summary"]["down"] == 304.5e6 and data["summary"]["ping"] == 12.5
-    assert data["results"][-1]["server"] == "Lahore, Pakistan" and data["results"][-1]["isp"] == "Fibre Co"
-    assert "81.2.69.142" not in json.dumps(data)
-
-
-def test_a_slow_or_failed_test_alerts_until_one_is_fine(c, fake):
-    setup_all(c, fake)
-    fake.results.append(result(11, 90, 0.3))
-    asyncio.run(main.poll_speedtest())
-    alert = main.alert_engine.active["speedtest:latest"]
-    assert alert["title"] == "Internet slow: 90 Mbps down" and "usual is 304 Mbps" in alert["message"]
-    fake.results.append(result(12, 0, 0.2, status="failed"))
-    asyncio.run(main.poll_speedtest())
-    assert "speedtest:latest" in main.alert_engine.active          # still open, now for a failure
-    fake.results.append(result(13, 310, 0.1))
-    asyncio.run(main.poll_speedtest())
-    assert "speedtest:latest" not in main.alert_engine.active
-    assert speedtest.problem([result(1, 0, 0, "failed")] and [speedtest.parse_result(result(1, 0, 0, "failed"))],
-                             50) == "failed"
 
 
 # --- Navidrome ---------------------------------------------------------------------------
@@ -369,37 +314,9 @@ def test_the_status_page_needs_its_link_and_shows_only_what_was_picked(c, monkey
     assert "Family" not in json.dumps(c.get("/api/audit").json())                 # the link is not logged
 
 
-def test_speedtest_pages_down_when_its_page_limit_is_lower(c, fake, monkeypatch):
-    """Older Speedtest Tracker, or API_MAX_RESULTS set low: 422 for a big
-    page, so smaller pages are read, as many as 30 days take."""
-    monkeypatch.setattr(speedtest, "_page_size", {})
-    fake.max_page = 25
-    fake.results = [result(i, 300 + i, 48 - i * 0.1) for i in range(60)]
-    data = speedtest.fetch(fake.url + "/st", ST_TOKEN, time.time())
-    assert len(data["results"]) == 60 and len({r["id"] for r in data["results"]}) == 60
-    assert speedtest._page_size[fake.url + "/st"] == (25, True)
-
-
-def test_speedtest_without_the_date_filter_when_its_version_refuses_it(c, fake, monkeypatch):
-    """Versions that check filter[start_at] as a plain date answer ">=<date>"
-    with 422 at any page size: read without it, stopping 30 days back."""
-    monkeypatch.setattr(speedtest, "_page_size", {})
-    fake.plain_date_filter = True
-    fake.results = [result(i, 300, 24 * 40 - i * 12) for i in range(80)]     # 40 days, twice a day
-    data = speedtest.fetch(fake.url + "/st", ST_TOKEN, time.time())
-    assert len(data["results"]) in (59, 60)                                     # only the last 30 days
-    assert speedtest._page_size[fake.url + "/st"] == (500, False)
-    asked = len(fake.st_asked)
-    speedtest.fetch(fake.url + "/st", ST_TOKEN, time.time())
-    assert fake.st_asked[asked] == (500, False)                                 # straight to what worked
-
-
 def test_a_refusal_says_what_the_app_said(fake, monkeypatch):
     import apiclient
-    fake.plain_date_filter = True
     with pytest.raises(apiclient.ApiError) as e:
-        apiclient.call("Speedtest Tracker", fake.url + "/st",
-                       "/api/v1/results?sort=-created_at&page%5Bsize%5D=25&filter%5Bstart_at%5D=%3E%3D2026-01-01",
-                       {"Authorization": f"Bearer {ST_TOKEN}"})
+        apiclient.call("Some app", fake.url, "/refuses")
     assert e.value.status == 422
     assert "Validation failed. filter.start_at: The filter.start at field must be a valid date." in str(e.value)

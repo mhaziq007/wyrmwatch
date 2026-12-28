@@ -1,4 +1,4 @@
-"""Speedtest Tracker and the dashboard's own speed tests (the Network page), Navidrome and Explo (the Music page),
+"""The dashboard's speed tests (the Network page), Navidrome and Explo (the Music page),
 Authelia's sign-ins (the Security page) and the public status page.
 
 Each app has GET/PUT /api/settings/<name> (admin, audited), POST
@@ -21,7 +21,6 @@ import authelia
 import explo
 import nativespeed
 import navidrome
-import speedtest
 import statuspage
 from apiclient import ApiError, clean_secret
 from api_integrations import _admin, _bad, _failed, _fields, _names, _save, _typed
@@ -46,55 +45,7 @@ def _login(payload: dict, out: dict):
         out["username"] = name
 
 
-# --- Speedtest Tracker ---------------------------------------------------------------
-
-@router.get("/api/speedtest")
-async def get_speedtest(current_user: str = Depends(main.get_current_user)):
-    """The last 30 days of tests, oldest first, and their medians."""
-    settings = await asyncio.to_thread(speedtest.read_settings, main.DB_PATH)
-    status = main.speedtest_status
-    data = status.data
-    results = data["results"] if data else None
-    return {"status": status.public(), "now": time.time(), "results": results,
-            "summary": speedtest.summary(results) if results else None,
-            "problem": speedtest.problem(results, settings["slow_pct"]) if results else None,
-            "slow_pct": settings["slow_pct"],
-            "url": settings["url"] if _admin(current_user) and speedtest.ready(settings) else ""}
-
-
-def _speedtest_fields(payload: dict) -> dict:
-    out = _fields(payload, "Speedtest Tracker", "token", modes=("alerts",))
-    _choice(payload, "slow_pct", speedtest.SLOW_CHOICES, out)
-    return out
-
-
-@router.get("/api/settings/speedtest")
-async def get_speedtest_settings(current_user: str = Depends(main.require_admin)):
-    return speedtest.public_settings(await asyncio.to_thread(speedtest.read_settings, main.DB_PATH))
-
-
-@router.put("/api/settings/speedtest")
-async def set_speedtest_settings(payload: dict, request: Request, current_user: str = Depends(main.require_admin)):
-    """{"enabled", "url", "token", "slow_pct", "alerts"}: the fields present change."""
-    return await _save(speedtest, main._speedtest_settings_lock, _speedtest_fields(payload), request, current_user,
-                       "speedtest_changed", main.poll_speedtest, {"slow_pct": "slow below"})
-
-
-@router.post("/api/speedtest/test")
-async def test_speedtest(payload: dict, current_user: str = Depends(main.require_admin)):
-    """{"ok": true, "tests": 120, "latest": {...}}."""
-    s = await _typed(speedtest, _speedtest_fields({k: payload[k] for k in ("url", "token") if payload.get(k)}))
-    if not s["url"] or not s["token"]:
-        _bad("Enter Speedtest Tracker's address and API token first")
-    try:
-        data = await asyncio.to_thread(speedtest.fetch, s["url"], s["token"], time.time())
-    except ApiError as e:
-        _failed("Speedtest Tracker", e)
-    results = data["results"]
-    return {"ok": True, "tests": len(results), "latest": results[-1] if results else None}
-
-
-# --- The dashboard's own speed tests ---------------------------------------------------
+# --- Speed tests -----------------------------------------------------------------------
 
 @router.get("/api/nativespeed")
 async def get_nativespeed(current_user: str = Depends(main.get_current_user)):
@@ -107,8 +58,8 @@ async def get_nativespeed(current_user: str = Depends(main.get_current_user)):
     return {"configured": on, "now": now, "tool": nativespeed.TOOLS[settings["tool"]]["name"],
             "running": main.native_speed.started, "every_hours": settings["every_hours"],
             "next": nativespeed.next_run(settings, last, now),
-            "results": results, "summary": speedtest.summary(results) if results else None,
-            "problem": speedtest.problem(results, settings["slow_pct"]) if results else None,
+            "results": results, "summary": nativespeed.summary(results) if results else None,
+            "problem": nativespeed.problem(results, settings["slow_pct"]) if results else None,
             "bytes": sum(r["bytes"] or 0 for r in results), "slow_pct": settings["slow_pct"]}
 
 
