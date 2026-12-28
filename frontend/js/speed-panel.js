@@ -1,8 +1,7 @@
 /* Internet speed on the Network page, from the dashboard's own tests (admins
-   can run one) and from Speedtest Tracker, each in its own block: the latest
-   test, the month's usual, and every test of the last 30 days drawn as two
-   lines (down and up) with failed tests marked. Server: backend/api_more.py
-   (nativespeed.py, speedtest.py). */
+   can run one): the latest test, the month's usual, and every test of the last
+   30 days drawn as two lines (down and up) with failed tests marked. Server:
+   backend/api_more.py (nativespeed.py). */
 
 import { getJson } from './api.js';
 import { bytes, esc, ago, uptime } from './format.js';
@@ -19,19 +18,6 @@ const mbps = (bits) => (bits == null ? '—' : bits >= 1e9 ? `${(bits / 1e9).toF
     : `${(bits / 1e6).toFixed(bits >= 1e8 ? 0 : 1)} Mbps`);
 const fact = (html, tone = '', title = '') =>
     `<span class="qb__fact"${tone ? ` data-tone="${tone}"` : ''}${title ? ` title="${esc(title)}"` : ''}>${html}</span>`;
-
-function headline(el, status, line, tone, hasData) {
-    if (status.ok === false) {
-        el.dataset.tone = 'crit';
-        el.textContent = `Speedtest Tracker is not answering: ${status.error}${hasData ? ' (showing its last report)' : ''}`;
-    } else if (status.ok === null) {
-        el.dataset.tone = '';
-        el.textContent = 'Reading Speedtest Tracker…';
-    } else {
-        el.dataset.tone = tone;
-        el.textContent = `${line} · checked ${ago(Date.now() / 1000 - status.checked)}`;
-    }
-}
 
 /** Down and up over the 30 days, failed tests as red marks on the floor. */
 function chart(root, results, now) {
@@ -87,8 +73,8 @@ function headlineText(d, last) {
     return last ? `${tests(d.results.length)} in 30 days · latest ${ago(d.now - last.at)}` : 'No tests in the last 30 days';
 }
 
-/** The figures under a block's title, and its chart. */
-function show(prefix, d) {
+/** The figures under the title, and the chart. */
+function show(d) {
     const results = d.results || [];
     const last = results[results.length - 1];
     const s = d.summary;
@@ -111,15 +97,15 @@ function show(prefix, d) {
     }
     if (last?.server) facts.push(fact(`<i class="fa-solid fa-server"></i>${esc(last.server)}${last.isp ? ` · ${esc(last.isp)}` : ''}`));
     if (d.bytes) facts.push(fact(`<b>${bytes(d.bytes)}</b> used by tests`, '', 'Sent and received by the tests of 30 days'));
-    $(`${prefix}-strip`).innerHTML = facts.join('');
-    const root = $(`${prefix}-chart`);
+    $('nspeed-strip').innerHTML = facts.join('');
+    const root = $('nspeed-chart');
     if (results.length) chart(root, results, d.now);
     else root.innerHTML = '';
 }
 
 /** Redraw from the last response when the sidebar or viewport changes width. */
-function redrawOnResize(prefix, latest) {
-    const root = $(`${prefix}-chart`);
+function redrawOnResize(latest) {
+    const root = $('nspeed-chart');
     let width = 0;
     new ResizeObserver(([entry]) => {
         if (width === entry.contentRect.width) return;
@@ -129,35 +115,8 @@ function redrawOnResize(prefix, latest) {
     }).observe(root);
 }
 
-/** Speedtest Tracker's tests. */
+/** Reading the tests never starts one: only the button does. */
 export function startSpeedPanel() {
-    let latest = null;
-    async function read() {
-        let d;
-        try {
-            d = await getJson('/api/speedtest');
-        } catch (err) {
-            console.error('Speedtest Tracker request failed:', err);
-            return;
-        }
-        $('speed-block').hidden = !d.status.configured;
-        if (!d.status.configured) return;
-        const open = $('speed-open');
-        open.hidden = !d.url;
-        if (d.url) open.href = d.url;
-        latest = d;
-        const results = d.results || [];
-        headline($('speed-status'), d.status, headlineText(d, results[results.length - 1]),
-            d.problem ? 'warn' : 'ok', Boolean(d.results));
-        show('speed', d);
-    }
-    read();
-    setInterval(read, EVERY);
-    redrawOnResize('speed', () => latest);
-}
-
-/** The dashboard's own tests. Reading them never starts one: only the button does. */
-export function startNativeSpeedPanel() {
     const button = $('nspeed-run');
     let latest = null;
     let timer = null;
@@ -190,7 +149,7 @@ export function startNativeSpeedPanel() {
             : `${headlineText(d, last)} · ${d.tool} · ${schedule(d)}`;
         button.disabled = Boolean(d.running);
         button.textContent = d.running ? 'Testing…' : 'Run a test';
-        show('nspeed', d);
+        show(d);
         if (finished && isAdmin() && last) {
             toast(last.ok ? `Speed test done: ${mbps(last.down)} down, ${mbps(last.up)} up` : `Speed test failed: ${last.error}`,
                 { tone: last.ok ? 'ok' : 'crit' });
@@ -208,5 +167,5 @@ export function startNativeSpeedPanel() {
         read();
     });
     read();
-    redrawOnResize('nspeed', () => latest);
+    redrawOnResize(() => latest);
 }

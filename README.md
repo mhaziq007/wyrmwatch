@@ -74,7 +74,6 @@ For exhaustive technical guides, please refer to the dedicated documentation sui
     - **[Navidrome](https://www.navidrome.org)**: what is playing and on which player, the library's size and its scans, and the albums added, played lately and played most, with their covers. A failed scan alerts. What people play is shown to admins unless Settings shares it.
     - **[Explo](https://github.com/LumePart/Explo)**: the discovery playlists it builds from ListenBrainz (Weekly Exploration, Daily Jams…) and those it imported, track by track, with which ones made it into the library.
   - **Internet speed, measured by the dashboard itself** (Network page): run a test on demand, or on a schedule you turn on, with [librespeed-cli](https://github.com/librespeed/speedtest-cli) or Ookla's Speedtest CLI installed on the dashboard's machine. The latest download, upload, ping, jitter and packet loss, the month's usual, the data the tests used, and 30 days charted. A failed or slow test alerts.
-  - **Internet speed from [Speedtest Tracker](https://github.com/alexjustesen/speedtest-tracker)** (Network page): the latest test, the month's usual, and every test of the last 30 days charted, failed ones marked. A failed test, or one well under the usual, alerts.
   - **Sign-ins at [Authelia](https://www.authelia.com)** (Security page): successes, failures and bans per hour, day or 6 hours, and second factors and passkeys, from Authelia's metrics (counts only, no names or addresses). A burst of failed sign-ins alerts.
   - **A status page for family and friends**: a secret link, no sign-in, showing only the services you pick, up or down, and how each did this week. A new link ends the old one.
   - **VPN & Docker**: Live state detection for Tailscale, OpenVPN, and running Docker containers.
@@ -139,7 +138,6 @@ sequenceDiagram
 │   ├── openwebui.py              # Reads Open WebUI's models; streams the AI page's chat
 │   ├── ollama.py                 # Reads Ollama: the models loaded and how much is on the GPU
 │   ├── nativespeed.py            # The dashboard's own speed tests: librespeed-cli or Ookla's CLI, on demand or scheduled
-│   ├── speedtest.py              # Reads Speedtest Tracker: the internet's speed, 30 days of tests
 │   ├── navidrome.py              # Reads Navidrome (Subsonic API): playing, library, albums
 │   ├── explo.py                  # Reads Explo: its discovery playlists and what reached the library
 │   ├── authelia.py               # Reads Authelia's metrics: sign-ins per minute, kept 30 days
@@ -185,7 +183,7 @@ sequenceDiagram
 │       ├── chat.js               # AI page: the chat through Open WebUI (admins only, kept in the tab)
 │       ├── gpu.js                # A GPU's details, for the node drawer and the AI page
 │       ├── music-page.js         # Music page: Navidrome and Explo
-│       ├── speed-panel.js        # Network page: internet speed, from the dashboard's own tests and Speedtest Tracker
+│       ├── speed-panel.js        # Network page: internet speed, from the dashboard's own tests
 │       ├── authelia-panel.js     # Security page: sign-ins at Authelia
 │       ├── status-page.js        # The public status page
 │       ├── statuspage-settings.js # Settings → Status page: the services, the link
@@ -202,7 +200,7 @@ sequenceDiagram
 │       ├── jellyfin-settings.js  # Settings → Jellyfin
 │       ├── downloads-settings.js # Settings → Downloads: the Arr apps and qBittorrent
 │       ├── backrest-settings.js  # Settings → Backrest
-│       ├── integration-settings.js # Settings → Seerr, Tdarr, NetAlertX, Router, OmniRoute, Open WebUI, Ollama, speed tests, Speedtest Tracker, Navidrome, Explo, Authelia
+│       ├── integration-settings.js # Settings → Seerr, Tdarr, NetAlertX, Router, OmniRoute, Open WebUI, Ollama, speed tests, Navidrome, Explo, Authelia
 │       └── settings-page.js      # Settings page: starts each section's form
 ├── docs/
 │   ├── ARCHITECTURE.md           # Deep architectural specification

@@ -74,7 +74,7 @@ TAGS = {"crit": ["rotating_light"], "warn": ["warning"], "resolved": ["white_che
 NODE_KINDS = (*(f"{rule[0]}:" for rule in METRIC_RULES),
               "offline:", "disk:", "container:", "ctrmem:", "unit:", "tailscale:")
 # Integrations since removed: an alert one left open has no check to close it.
-REMOVED_KINDS = ("scrutiny:",)
+REMOVED_KINDS = ("scrutiny:", "speedtest:")
 
 Event = Tuple[str, dict]   # ("fired" | "resolved" | "dropped", alert)
 
@@ -881,52 +881,33 @@ class AlertEngine:
             self._drop(events, now, lambda k: not k.startswith("omniroute:"))
         return events
 
-    def check_speedtest(self, now: float, status, slow_pct: float, mode: str = "notify") -> List[Event]:
-        """The latest speed test failed, or came in under `slow_pct` of the
-        month's median download, until a test is fine again; Speedtest
-        Tracker refusing the token."""
-        import speedtest
-        events: List[Event] = []
-        on = status.configured
-        self._refused(events, now, "speedtest:refused", "internet", "Speedtest Tracker", status.reading, on,
-                      speedtest.REFUSED_AFTER, "Make a token with results:read in Speedtest Tracker (API Tokens) and "
-                                               "save it under Settings, Speedtest Tracker.")
-        read = on and status.reading.ok is True
-        results = (status.data or {}).get("results", []) if read else []
-        self._speed(events, now, "speedtest:latest", "Speedtest Tracker's latest test", on, results, slow_pct, mode)
-        if not on:
-            self._drop(events, now, lambda k: not k.startswith("speedtest:"))
-        return events
-
     def check_native_speed(self, now: float, on: bool, results: List[dict], slow_pct: float,
                            mode: str = "notify") -> List[Event]:
-        """The same for the tests the dashboard runs itself (nativespeed.py)."""
+        """The latest speed test (nativespeed.py) failed, or came in under
+        `slow_pct` of the month's median download, until a test is fine again."""
+        import nativespeed
         events: List[Event] = []
-        self._speed(events, now, "nativespeed:latest", "The dashboard's latest test", on, results, slow_pct, mode)
-        return events
-
-    def _speed(self, events: List[Event], now: float, key: str, test: str, on: bool, results: List[dict],
-               slow_pct: float, mode: str):
-        import speedtest
-        why = speedtest.problem(results, slow_pct) if results else None
+        key = "nativespeed:latest"
+        why = nativespeed.problem(results, slow_pct) if results else None
         self._mode(key, mode)
         last = results[-1] if results else None
-        typical = speedtest.summary(results[:-1])["down"] if results else None
+        typical = nativespeed.summary(results[:-1])["down"] if results else None
         self._hold(
             events, now, key, bool(mode != "off" and why), bool(results and not why), 0,
             fire=lambda: {
                 "kind": "internet", "host": None, "severity": "warn",
                 "title": "Internet speed test failed" if why == "failed" else
                          f"Internet slow: {last['down'] / 1e6:.0f} Mbps down",
-                "message": (f"{test} failed{': ' + last['error'] if last['error'] else ''}."
+                "message": (f"The latest test failed{': ' + last['error'] if last['error'] else ''}."
                             if why == "failed" else
-                            f"{test} measured {last['down'] / 1e6:.0f} Mbps down and "
+                            f"The latest test measured {last['down'] / 1e6:.0f} Mbps down and "
                             f"{(last['up'] or 0) / 1e6:.0f} Mbps up; the month's usual is {typical / 1e6:.0f} Mbps down."),
             },
             resolve=lambda alert: ("Internet speed is back to normal", ""),
         )
         if mode == "off" or not on:
             self._drop(events, now, lambda k: k != key)
+        return events
 
     def check_navidrome(self, now: float, status, mode: str = "notify") -> List[Event]:
         """Navidrome refusing the dashboard's login; a scan that ended with an error."""

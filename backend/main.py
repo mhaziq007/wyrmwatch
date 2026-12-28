@@ -44,7 +44,6 @@ import tdarr
 import omniroute
 import openwebui
 import ollama
-import speedtest
 import nativespeed
 import navidrome
 import explo
@@ -375,6 +374,9 @@ def init_db():
             cursor.executemany("UPDATE sessions SET token = ? WHERE token = ?",
                                [(auth.session_key(t), t) for (t,) in rows])
             cursor.execute("INSERT INTO settings (key, value) VALUES ('sessions_hashed', '1')")
+
+        # The Speedtest Tracker integration is gone: do not keep its API token.
+        cursor.execute("DELETE FROM settings WHERE key = 'speedtest'")
 
         # Generate agent key if not exists
         cursor.execute("SELECT value FROM settings WHERE key = 'agent_auth_key'")
@@ -1407,28 +1409,9 @@ async def poll_ollama():
 
 ollama_loop = _loop(poll_ollama, ollama.POLL_EVERY, "Ollama")
 
-# --- Speed tests (speedtest.py), music (navidrome.py, explo.py), Authelia (authelia.py) ---
+# --- Speed tests (nativespeed.py), music (navidrome.py, explo.py), Authelia (authelia.py) ---
 
-speedtest_status = speedtest.Status()
-_speedtest_settings_lock = asyncio.Lock()
-_speedtest_poll_lock = asyncio.Lock()
-
-async def poll_speedtest():
-    """Speedtest Tracker's results for the last 30 days."""
-    async with _speedtest_poll_lock:
-        settings = await asyncio.to_thread(speedtest.read_settings, DB_PATH)
-        if not speedtest.ready(settings):
-            speedtest_status.reset()
-        else:
-            speedtest_status.configured = True
-            await _read(speedtest_status, speedtest.fetch, settings["url"], settings["token"], time.time())
-        await handle_alert_events(alert_engine.check_speedtest(time.time(), speedtest_status, settings["slow_pct"],
-                                                               settings["alerts"]))
-
-speedtest_loop = _loop(poll_speedtest, speedtest.POLL_EVERY, "Speedtest Tracker")
-
-# Tests the dashboard runs itself (nativespeed.py): the Run button and the
-# schedule are the only two things that start one.
+# The Run button and the schedule are the only two things that start a test.
 native_speed = nativespeed.Runner()
 _nativespeed_settings_lock = asyncio.Lock()
 _nativespeed_poll_lock = asyncio.Lock()
@@ -1767,7 +1750,6 @@ async def startup_event():
     asyncio.create_task(omniroute_loop())
     asyncio.create_task(openwebui_loop())
     asyncio.create_task(ollama_loop())
-    asyncio.create_task(speedtest_loop())
     asyncio.create_task(native_speed_loop())
     asyncio.create_task(navidrome_loop())
     asyncio.create_task(explo_loop())

@@ -77,7 +77,6 @@ def c(tmp_path, monkeypatch, tool):
         pass
     monkeypatch.setattr(main, "deliver", deliver)
     main.init_db()
-    main.speedtest_status.reset()
     engine = main.alert_engine
     for kept in (engine.active, engine.pending, engine.quiet_keys, engine.calm_since):
         kept.clear()
@@ -219,14 +218,6 @@ def test_the_schedule_runs_a_test_when_due_and_only_then(c, tool):
     assert r["started_by"] == "schedule" and r["down"] == 300e6
 
 
-def test_speedtest_tracker_alone_starts_nothing(c, tool):
-    c.put("/api/settings/speedtest", json={"enabled": True, "url": "http://127.0.0.1:9", "token": "t"})
-    poll()
-    assert tool.runs == [] and c.get("/api/nativespeed").json()["configured"] is False
-    pages = c.get("/api/auth/me?navigation=true").json()["pages"]
-    assert "speedtest" in pages["network"] and "nativespeed" not in pages["network"]
-
-
 # --- Running one from the dashboard ------------------------------------------------------------
 
 def test_reading_never_starts_a_test_and_running_one_adds_it(c, tool):
@@ -321,8 +312,22 @@ def test_a_slow_or_failed_test_alerts_until_one_is_fine(c):
         poll()
         return main.alert_engine.active.get("nativespeed:latest")
     alert = after(row(90, 2))
-    assert alert["title"] == "Internet slow: 90 Mbps down" and "The dashboard's latest test" in alert["message"]
+    assert alert["title"] == "Internet slow: 90 Mbps down" and "The latest test measured" in alert["message"]
     assert after(row(310, 1)) is None
     assert "no route" in after(row(0, 0.5, ok=False))["message"]
+    main.alert_engine.check_nodes(time.time(), {}, {})
+    assert "nativespeed:latest" in main.alert_engine.active        # the node check leaves it be
     put(c, enabled=False)
     assert "nativespeed:latest" not in main.alert_engine.active
+
+
+def test_nothing_of_speedtest_tracker_is_left_after_the_update(c):
+    from apiclient import load_settings, save_settings
+    save_settings(main.DB_PATH, "speedtest", {"enabled": True, "url": "http://192.0.2.1", "token": "old-token"})
+    put(c, enabled=True)
+    main.init_db()
+    assert load_settings(main.DB_PATH, "speedtest", {}) == {}
+    assert c.get("/api/settings/nativespeed").json()["enabled"] is True
+    main.alert_engine.active["speedtest:latest"] = {"key": "speedtest:latest", "title": "t", "started": 1.0}
+    main.alert_engine.check_nodes(time.time(), {}, {})
+    assert "speedtest:latest" not in main.alert_engine.active

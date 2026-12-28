@@ -659,7 +659,7 @@ Keep that port off the internet: anyone who can reach it can use it.
 The GPU box needs nothing: the agent on a machine with an NVIDIA card reads
 `nvidia-smi` on its own.
 
-### 5.2c-10b Speed tests without Speedtest Tracker
+### 5.2c-10b Speed tests
 The dashboard can measure the internet connection itself, from the machine it
 runs on. Install one of these there, so that the service's `PATH` has it
 (`/usr/local/bin` does):
@@ -674,6 +674,10 @@ runs on. Install one of these there, so that the service's `PATH` has it
   The `speedtest-cli` package of Debian and Ubuntu is a different, older tool
   and is not used, even though it installs a `speedtest` command too.
 
+LibreSpeed has few servers and none in some regions (Australia, for one); a
+distant server makes the ping high and can hold the speeds down. Ookla's has
+many more.
+
 Then, under **Settings → Speed tests**, choose the tool, press **Check the
 tool**, turn the tests on and save. **Run a test** is on the Network page.
 
@@ -681,16 +685,11 @@ There is no schedule until you choose one. A test fills the connection for
 about half a minute: roughly 40 MB on a 10 Mbps line, 400 MB at 100 Mbps and
 4 GB at 1 Gbps, so every hour at 100 Mbps is about 280 GB a month.
 
-Speedtest Tracker can stay connected beside it. The two histories are separate,
-and Speedtest Tracker's is not copied over.
+Earlier versions could read Speedtest Tracker; this one no longer does. Updating
+removes its address and token from the dashboard's database. Its results are not
+copied over, and stay in Speedtest Tracker.
 
-### 5.2c-11 Speedtest Tracker, Navidrome and Explo
-**Speedtest Tracker** (Network page): in Speedtest Tracker, open **API Tokens**
-and make a token with **results:read**; under **Settings → Speedtest Tracker**
-enter its address and the token. The tests run on Speedtest Tracker's own
-schedule. If its clock is set (`APP_TIMEZONE` or `TZ`), the times still come
-out right: the dashboard uses the UTC time in each result.
-
+### 5.2c-11 Navidrome and Explo
 **Navidrome** (Music page): make a Navidrome user for the dashboard, or an
 API key in your profile, and enter it with Navidrome's address. An admin
 user sees what everyone is playing; a normal one only their own.

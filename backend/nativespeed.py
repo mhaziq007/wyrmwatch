@@ -1,5 +1,5 @@
-"""Speed tests the dashboard runs itself, from the machine it runs on, without
-Speedtest Tracker: on demand, or on a schedule an admin turns on.
+"""Speed tests the dashboard runs itself, from the machine it runs on: on
+demand, or on a schedule an admin turns on.
 
 A test is one run of a command line tool installed on that machine:
   librespeed  librespeed-cli --json: a list of {timestamp, server {name, url},
@@ -22,28 +22,32 @@ Kept for 30 days: speeds, ping, jitter, packet loss, the server and the ISP,
 or why it failed. Never the external address the tools report. Each tool's
 results are read on their own, as they do not measure alike: switching tools
 starts a new "usual".
+
+Told: the latest test failed, or came in under `slow_pct` of the 30 days'
+median download (an alert until a test is back over it).
 """
 
 import json
 import os
 import shutil
 import sqlite3
+import statistics
 import subprocess
 import tempfile
 import threading
-import time
 from contextlib import closing
 from typing import List, Optional
 
 from apiclient import ApiError, load_settings, save_settings
-from speedtest import DAYS, SLOW_CHOICES, _num  # noqa: F401
 
 POLL_EVERY = 60            # how often the schedule is looked at
 TIMEOUT = 120              # seconds a test may take
+DAYS = 30
 SETTINGS_KEY = "nativespeed"
 DEFAULT_SETTINGS = {"enabled": False, "tool": "librespeed", "accept_ookla": False, "every_hours": 0,
                     "slow_pct": 50, "alerts": "notify"}
 EVERY_CHOICES = (0, 1, 3, 6, 12, 24)      # hours; 0: only when asked
+SLOW_CHOICES = (25, 40, 50, 60, 75)
 TOOLS = {
     "librespeed": {"name": "LibreSpeed", "command": "librespeed-cli", "args": ["--json"]},
     "ookla": {"name": "Ookla Speedtest", "command": "speedtest",
@@ -108,6 +112,12 @@ def find(tool: str) -> dict:
     if done.returncode:
         raise ApiError(f"{about['command']} does not run: {said[:200] or f'exit code {done.returncode}'}")
     return {"command": command, "version": said[:80]}
+
+
+def _num(value) -> Optional[float]:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return None
+    return float(value)
 
 
 def _dict(value) -> dict:
@@ -258,6 +268,30 @@ def history(db_path: str, tool: str, now: float) -> List[dict]:
         rows = conn.execute(f"SELECT id, {', '.join(COLUMNS)} FROM native_speed WHERE tool = ? AND at >= ? "
                             "ORDER BY at, id", (tool, now - DAYS * 86400)).fetchall()
     return [{**dict(r), "ok": bool(r["ok"])} for r in rows]
+
+
+def summary(results: List[dict]) -> dict:
+    """The medians of the tests that completed."""
+    done = [r for r in results if r["ok"] and r["down"] is not None]
+
+    def med(key):
+        values = [r[key] for r in done if r[key] is not None]
+        return statistics.median(values) if values else None
+    return {"tests": len(results), "failed": sum(not r["ok"] for r in results),
+            "down": med("down"), "up": med("up"), "ping": med("ping")}
+
+
+def problem(results: List[dict], slow_pct: float) -> Optional[str]:
+    """Why the latest test is worth an alert, or None."""
+    if not results:
+        return None
+    last = results[-1]
+    if not last["ok"]:
+        return "failed"
+    typical = summary(results[:-1])["down"]
+    if typical and last["down"] is not None and last["down"] < typical * slow_pct / 100:
+        return "slow"
+    return None
 
 
 def last_run(db_path: str) -> Optional[float]:

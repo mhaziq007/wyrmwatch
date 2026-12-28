@@ -847,28 +847,18 @@ Every 30 seconds: `GET /api/version`, `GET /api/ps` and `GET /api/tags` (no key)
   `gpu_pct` below 100 means part of the model runs on the CPU.
 - **`GET/PUT /api/settings/ollama`**, **`POST /api/ollama/test`** (admin): `{ "enabled", "url" }`; the test answers `{ "ok": true, "version": "0.13.0", "loaded": 1, "installed": 9 }`. Audit event `ollama_changed`.
 
-### 3.3e-13 Speedtest Tracker
-Every 10 minutes: `GET /api/v1/results?sort=-created_at&page[size]=500&filter[start_at]=>=<30 days ago>`
-with a token that has `results:read`. Times come from each result's Ookla
-`data.timestamp` (UTC), falling back to `created_at`. Of Ookla's data only the
-server and ISP are kept, never the external address.
-
-- **`GET /api/speedtest`** (any account): `{ "status", "now", "results": [{ "id", "at", "ok", "down", "up" (bits per second), "ping" (ms), "healthy", "server", "isp", "error" }], "summary": { "tests", "failed", "down", "up", "ping" (medians) }, "problem": null | "slow" | "failed", "slow_pct", "url" }`, oldest first.
-- Alerts: the latest test failed, or under `slow_pct`% of the earlier tests' median download (`speedtest:latest`, `kind: "internet"`), until a test is fine; a refused token (`speedtest:refused`).
-- **`GET/PUT /api/settings/speedtest`**, **`POST /api/speedtest/test`** (admin): `{ "enabled", "url", "has_token", "slow_pct" (25, 40, 50, 60 or 75), "alerts" }`. Audit event `speedtest_changed`.
-
-### 3.3e-13b The dashboard's own speed tests
+### 3.3e-13 Speed tests
 Run by the server on its own machine (`backend/nativespeed.py`) with
 `librespeed-cli --json` or Ookla's `speedtest --format=json`. Only
 `POST /api/nativespeed/run` and the schedule start one, one at a time; a test
 is stopped after 120 seconds. Results are kept 30 days in the `native_speed`
 table, never with the external address.
 
-- **`GET /api/nativespeed`** (any account; never starts a test): `{ "configured", "now", "tool", "running": null | <started>, "every_hours", "next": null | <time>, "results": [{ "id", "at", "tool", "started_by": "manual" | "schedule", "ok", "down", "up" (bits per second), "ping", "jitter" (ms), "loss" (%, null when not measured), "bytes", "server", "isp", "error" }], "summary", "problem", "bytes", "slow_pct" }`, oldest first. `results` are the chosen tool's only; `summary` and `problem` are as in 3.3e-13.
+- **`GET /api/nativespeed`** (any account; never starts a test): `{ "configured", "now", "tool", "running": null | <started>, "every_hours", "next": null | <time>, "results": [{ "id", "at", "tool", "started_by": "manual" | "schedule", "ok", "down", "up" (bits per second), "ping", "jitter" (ms), "loss" (%, null when not measured), "bytes", "server", "isp", "error" }], "summary": { "tests", "failed", "down", "up", "ping" (medians) }, "problem": null | "slow" | "failed", "bytes", "slow_pct" }`, oldest first. `results` are the chosen tool's only.
 - **`POST /api/nativespeed/run`** (admin): `202 { "running": <started> }`, `409` while a test runs, `400` when the tests are off.
 - **`POST /api/nativespeed/test`** (admin): looks for the tool (`{ "tool" }`, or the saved one) without running a speed test: `{ "ok": true, "version" }`, or `502` with what is missing.
-- **`GET/PUT /api/settings/nativespeed`** (admin): `{ "enabled", "tool": "librespeed" | "ookla", "accept_ookla", "every_hours" (0 for no schedule, 1, 3, 6, 12 or 24), "slow_pct", "alerts" }`. Off, with no schedule, by default. Turning on Ookla's tool without `accept_ookla` is a `400`. Audit event `nativespeed_changed`.
-- Alerts: `nativespeed:latest`, as `speedtest:latest`.
+- **`GET/PUT /api/settings/nativespeed`** (admin): `{ "enabled", "tool": "librespeed" | "ookla", "accept_ookla", "every_hours" (0 for no schedule, 1, 3, 6, 12 or 24), "slow_pct" (25, 40, 50, 60 or 75), "alerts" }`. Off, with no schedule, by default. Turning on Ookla's tool without `accept_ookla` is a `400`. Audit event `nativespeed_changed`.
+- Alerts: the latest test failed, or under `slow_pct`% of the earlier tests' median download (`nativespeed:latest`, `kind: "internet"`), until a test is fine.
 
 ### 3.3e-14 Navidrome
 Every 30 seconds (Subsonic API, `f=json`): `ping`, `getNowPlaying`,

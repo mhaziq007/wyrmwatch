@@ -163,15 +163,6 @@ export function startIntegrationSettings() {
         filled: showLicence,
         tested: (r) => `Found it: ${r.version}.`,
     });
-    wire({
-        name: 'speedtest', title: 'Speedtest Tracker', secret: 'token',
-        fields: {
-            enabled: ['speedtest-enabled', 'check'], url: ['speedtest-url', 'text'],
-            slow_pct: ['speedtest-slow', 'percent'], alerts: ['speedtest-alerts', 'select'],
-        },
-        tested: (r) => `Connected. ${plural(r.tests, 'test')} in the last 30 days${r.latest ? `; the latest: ${
-            r.latest.ok ? `${Math.round(r.latest.down / 1e6)} Mbps down, ${Math.round(r.latest.up / 1e6)} up` : 'failed'}` : ''}.`,
-    });
     const navidrome = wire({
         name: 'navidrome', title: 'Navidrome', secret: 'password', extraSecret: 'api-key',
         fields: {

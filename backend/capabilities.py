@@ -21,7 +21,6 @@ import omniroute
 import openwebui
 import router
 import seerr
-import speedtest
 import tdarr
 
 
@@ -31,7 +30,7 @@ def pages(db_path, admin, services, locator):
         "music": (navidrome, explo),
         "media": (immich, jellyfin, seerr, tdarr),
         "ai": (omniroute, openwebui, ollama),
-        "network": (router, netalertx, speedtest, nativespeed),
+        "network": (router, netalertx, nativespeed),
         "health": (backrest, dnscheck),
         "security": (crowdsec, authelia) if admin else (),
     }
