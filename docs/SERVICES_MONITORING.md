@@ -19,7 +19,7 @@ sequenceDiagram
         alt Successful connection / HTTP Response
             Target-->>Worker: HTTP 200 / 302 / 401 / 403
             Worker->>Worker: Calculate latency (ms)<br/>Mark online = true
-        else Connection Refused / Timeout
+        else Connection Refused / Timeout / HTTP 502 or 504 from a proxy
             Worker->>Worker: Mark online = false, latency = 0.0
         end
     end
@@ -148,7 +148,7 @@ The list of monitored services is defined in `backend/services.json`. If `backen
 ## 4. Probing Behavior & Error Handling
 
 1. **Timeout**: Probes timeout after **2.0 seconds** to avoid hanging the event loop.
-2. **HTTP Error Codes**: If a service returns an HTTP status code such as `401 Unauthorized`, `403 Forbidden`, or `404 Not Found`, the backend recognizes that the web server is alive and responding, marking `online: true` and reporting valid round-trip latency.
+2. **HTTP Error Codes**: If a service returns an HTTP status code such as `401 Unauthorized`, `403 Forbidden`, or `404 Not Found`, the backend recognizes that the web server is alive and responding, marking `online: true` and reporting valid round-trip latency. The exceptions are `502 Bad Gateway` and `504 Gateway Timeout`: a reverse proxy sends those when it cannot reach the service behind it, so they mark `online: false`.
 3. **Connection Exceptions**: `URLError`, connection refused, socket timeout, or DNS failure marks `online: false` and sets `latency: 0.0`.
 4. **Reloading Configuration**: When you modify `backend/services.json` (or `services.local.json`), restart the backend server to apply changes (`sudo systemctl restart wyrmwatch.service`).
 5. **Uptime history**: Every probe is stored in the `service_log` table for 30 days. The Services page shows each service's uptime % and a bar of 48 slots over the last 24 hours, 7 days or 30 days: green when every probe in the slot answered, amber when at least 90% did, red below that, and grey for slots with no probes (the dashboard server itself was down). Hover a slot for its time span, share of probes answered and mean latency. History is keyed by service name, so renaming a service in `services.json` starts its history afresh.

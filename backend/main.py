@@ -582,6 +582,10 @@ _service_opener = urllib.request.build_opener(_NoRedirect)
 # behind the default thread pool, which reported 5 ms services as ~1 s.
 _service_check_slots = asyncio.Semaphore(4)
 
+# Bad Gateway and Gateway Timeout come from a reverse proxy that could not
+# reach the service behind it, so the service itself did not answer.
+PROXY_DOWN = (502, 504)
+
 async def ping_service(service: dict):
     """Check if an HTTP service is online internally (APU backend side) and record response time."""
     url = service.get("url")
@@ -595,8 +599,11 @@ async def ping_service(service: dict):
         try:
             with _service_opener.open(req, timeout=2.0) as response:
                 response.read(1)
-        except urllib.error.HTTPError:
-            pass  # Any HTTP status, including 3xx and 401, means it answered.
+        except urllib.error.HTTPError as e:
+            e.close()
+            # Any other HTTP status, including 3xx and 401, means it answered.
+            if e.code in PROXY_DOWN:
+                raise
         return (time.time() - start) * 1000.0
 
     try:
