@@ -1,5 +1,7 @@
 """Alert rules: when alerts fire, resolve and stay quiet, at production timings."""
 
+import pytest
+
 import alerting
 from alerting import AlertEngine, OFFLINE_AFTER
 
@@ -119,6 +121,23 @@ def test_a_service_needs_two_failed_probes_and_resolves_when_it_answers():
     assert engine.check_services(T0 + 60, [jellyfin]) == []
     jellyfin["online"] = True
     assert titles(engine.check_services(T0 + 90, [jellyfin]), "resolved") == ["Jellyfin is back up"]
+
+
+@pytest.mark.parametrize("key", ["nativespeed:latest", "router:wan", "jellyfin:refused", "seerr:stuck", "qbit:stalled",
+                                 "immich:api", "arr:1:queue", "crowdsec:api", "service:Jellyfin"])
+def test_the_node_check_leaves_other_checks_alerts_open(key):
+    """It closed those it did not know, so they fired and were sent again every round."""
+    engine = alerting.AlertEngine(0)
+    engine.active[key] = {"key": key, "title": "t", "started": 1.0}
+    assert engine.check_nodes(1000.0, {}, {}) == [] and key in engine.active
+
+
+@pytest.mark.parametrize("key", ["offline:gone", "cpu:gone", "gputemp:gone", "disk:gone:/", "container:gone:web",
+                                 "ctrmem:gone:web", "unit:gone:nginx.service", "tailscale:gone"])
+def test_a_removed_node_takes_its_alerts_with_it(key):
+    engine = alerting.AlertEngine(0)
+    engine.active[key] = {"key": key, "title": "t", "started": 1.0}
+    assert [k for k, _ in engine.check_nodes(1000.0, {}, {})] == ["dropped"] and not engine.active
 
 
 def test_removed_nodes_and_services_close_quietly():

@@ -68,10 +68,13 @@ PRIORITY = {"crit": 4, "warn": 3, "resolved": 2, "digest": 2, "info": 3}
 TAGS = {"crit": ["rotating_light"], "warn": ["warning"], "resolved": ["white_check_mark"], "digest": ["package"],
         "info": ["arrows_counterclockwise"]}
 
-# Alert keys that check_nodes leaves alone: each kind is resolved or dropped
-# by its own check (services, check-ins, CrowdSec, disk forecasts, drives).
-OWN_CHECKS = ("service:", "checkin:", "crowdsec:", "diskfill:", "drive:",
-              "dns:", "cert:", "vpn:", "tskey:", "tsexpired:", "tsrelay:")
+# Alert keys ("<kind>:<host>[:...]") that go when their node is removed. Every
+# other kind is resolved or dropped by its own check: check_nodes closing one
+# would have it fire, and be sent, again at that check's next round.
+NODE_KINDS = (*(f"{rule[0]}:" for rule in METRIC_RULES),
+              "offline:", "disk:", "container:", "ctrmem:", "unit:", "tailscale:")
+# Integrations since removed: an alert one left open has no check to close it.
+REMOVED_KINDS = ("scrutiny:",)
 
 Event = Tuple[str, dict]   # ("fired" | "resolved" | "dropped", alert)
 
@@ -261,8 +264,8 @@ class AlertEngine:
                               set((ignored_units or {}).get(host) or []))
 
         hosts = set(devices)
-        # Only node alerts go with their node here; the others have checks of their own.
-        self._drop(events, now, lambda k: k.startswith(OWN_CHECKS) or k.split(":")[1] in hosts)
+        self._drop(events, now, lambda k: not k.startswith(REMOVED_KINDS) and (
+            not k.startswith(NODE_KINDS) or k.split(":")[1] in hosts))
         return events
 
     def _check_container_memory(self, events: List[Event], now: float, host: str, containers: List[dict]):
