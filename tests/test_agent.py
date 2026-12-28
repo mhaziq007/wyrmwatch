@@ -5,6 +5,7 @@ import io
 import json
 import subprocess
 import urllib.error
+from types import SimpleNamespace
 
 import pytest
 
@@ -292,3 +293,29 @@ def test_a_failing_check_still_answers_the_request(checks, monkeypatch):
     agent.check_requested({"check_updates": 4000.0})
     due()
     assert agent.update_check_status(True)["done"] == 4000.0
+
+
+# --- Removable media -----------------------------------------------------------------
+
+@pytest.mark.parametrize("opts, expected", [("rw,removable", True), ("rw,fixed", False)])
+def test_windows_says_which_drives_are_removable(monkeypatch, opts, expected):
+    monkeypatch.setattr(agent.os, "name", "nt")
+    assert agent.is_removable(SimpleNamespace(device="F:\\", opts=opts)) is expected
+
+
+@pytest.mark.parametrize("bus, flag, expected", [
+    ("usb2", "1", True),      # a USB stick
+    ("usb2", "0", False),     # a USB hard drive
+    ("ata1", "1", False),     # a hot-swap SATA bay
+])
+def test_linux_removable_media_is_usb_with_the_flag_set(monkeypatch, tmp_path, bus, flag, expected):
+    part = tmp_path / bus / "block" / "sdb" / "sdb1"
+    part.mkdir(parents=True)
+    (part / "partition").write_text("1")
+    (part.parent / "removable").write_text(flag + "\n")
+    paths = {"/dev/sdb1": "/dev/sdb1", "/sys/class/block/sdb1": part.as_posix()}
+    monkeypatch.setattr(agent.os.path, "realpath", lambda p: paths[p])
+    monkeypatch.setattr(agent.os, "name", "posix")
+    result = agent.is_removable(SimpleNamespace(device="/dev/sdb1", opts="rw,relatime"))
+    monkeypatch.undo()
+    assert result is expected

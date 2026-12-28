@@ -912,8 +912,9 @@ The server learns what each node has from its reports (`backend/inventory.py`)
 and alerts when one of those goes missing for 2 minutes: less memory than the
 most it has reported (more than 5% less; virtual machines only against a size
 set for them, since a balloon driver changes theirs), fewer CPU threads, its
-GPU (once reported for an hour) or a mount (once reported for a day). A missing
-mount is `crit`, the others `warn`. Alert keys are `hw:<host>:<item>`, where
+GPU (once reported for an hour) or a mount (once in every report for a day;
+never one the agent marks `removable`, such as a USB stick). A missing mount is
+`crit`, the others `warn`. Alert keys are `hw:<host>:<item>`, where
 `item` is `mem`, `cores`, `gpu` or `mount:<path>`.
 
 A node whose clock is more than 30 seconds off the server's for 5 minutes

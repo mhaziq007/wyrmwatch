@@ -145,6 +145,7 @@ A driver too old for one of the extra fields makes `nvidia-smi` refuse the whole
 - Scans `psutil.disk_partitions(all=False)`.
 - Automatically excludes virtual and loop devices (`/proc`, `/sys`, `/dev`, `/run`, `/boot`, `/dev/loop*`).
 - Records total capacity, used, free, and percentage per mount point.
+- Marks USB sticks and memory cards as `removable`, so the dashboard does not alert when they are unplugged. USB hard drives report as fixed and are still watched.
 - Measures live I/O speed ($\text{Bytes/sec}$) by calculating $\Delta \text{read\_bytes} / \Delta t$ and $\Delta \text{write\_bytes} / \Delta t$ using `psutil.disk_io_counters()`.
 
 ---

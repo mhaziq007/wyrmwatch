@@ -594,6 +594,25 @@ def estimate_cpu_power(cpu_model, cpu_usage):
         
     return None
 
+def is_removable(part):
+    """Whether a partition is on a USB stick or memory card, meant to come and go.
+    USB hard drives are not removable media: they report as fixed."""
+    if os.name == 'nt':
+        return 'removable' in part.opts.split(',')
+    # /sys/class/block/sdb1 -> .../usb2/.../block/sdb/sdb1. The flag is on the whole
+    # disk, and hot-swap SATA bays set it too, so only USB devices count.
+    try:
+        name = os.path.basename(os.path.realpath(part.device))
+        path = os.path.realpath(f"/sys/class/block/{name}")
+        if '/usb' not in path:
+            return False
+        if os.path.exists(os.path.join(path, "partition")):
+            path = os.path.dirname(path)
+        with open(os.path.join(path, "removable")) as f:
+            return f.read().strip() == "1"
+    except OSError:
+        return False
+
 def get_disk_status():
     """Retrieve status for all local disk partitions."""
     disks = []
@@ -618,7 +637,8 @@ def get_disk_status():
                     "total": usage.total,
                     "used": usage.used,
                     "free": usage.free,
-                    "percent": usage.percent
+                    "percent": usage.percent,
+                    "removable": is_removable(part)
                 })
             except PermissionError:
                 continue
