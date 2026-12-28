@@ -13,6 +13,7 @@ import downloads
 import explo
 import immich
 import jellyfin
+import nativespeed
 import navidrome
 import netalertx
 import ollama
@@ -30,7 +31,7 @@ def pages(db_path, admin, services, locator):
         "music": (navidrome, explo),
         "media": (immich, jellyfin, seerr, tdarr),
         "ai": (omniroute, openwebui, ollama),
-        "network": (router, netalertx, speedtest),
+        "network": (router, netalertx, speedtest, nativespeed),
         "health": (backrest, dnscheck),
         "security": (crowdsec, authelia) if admin else (),
     }

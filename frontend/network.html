@@ -89,10 +89,31 @@
             the public address changes, the router restarts.</p>
     </section>
 
+    <section class="health-block" aria-labelledby="nspeed-title" id="nspeed-block" hidden>
+        <div class="section-head">
+            <div>
+                <h2 class="section-head__title" id="nspeed-title"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i>Internet speed</h2>
+                <p class="section-head__sub backup__status" id="nspeed-status">Loading…</p>
+            </div>
+            <div class="section-head__tools">
+                <a class="check-block__link" href="settings.html#nativespeed" data-admin>Settings</a>
+                <button type="button" class="btn btn--quiet btn--small" id="nspeed-run" data-admin>Run a test</button>
+            </div>
+        </div>
+        <div class="qb__strip" id="nspeed-strip"></div>
+        <div class="speed">
+            <div class="speed__legend"><span class="legend__item"><i style="background: var(--m-down)"></i>Down</span><span class="legend__item"><i style="background: var(--m-up)"></i>Up</span><span class="legend__item"><i style="background: var(--crit)"></i>Failed</span></div>
+            <div class="speed__chart" id="nspeed-chart"></div>
+        </div>
+        <p class="field__hint health-hint">Measured from the machine the dashboard runs on, only when an admin asks or on
+            the schedule in Settings. A test fills the connection for about half a minute. Alerts: a failed test, or one
+            well under the month's usual download (Settings sets how far under), until a test is fine again.</p>
+    </section>
+
     <section class="health-block" aria-labelledby="speed-title" id="speed-block" hidden>
         <div class="section-head">
             <div>
-                <h2 class="section-head__title" id="speed-title"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i>Internet speed</h2>
+                <h2 class="section-head__title" id="speed-title"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i>Internet speed from Speedtest Tracker</h2>
                 <p class="section-head__sub backup__status" id="speed-status">Loading…</p>
             </div>
             <a class="check-block__link" id="speed-open" target="_blank" rel="noopener" hidden>Open Speedtest Tracker</a>
@@ -127,7 +148,7 @@
 <footer class="foot">
     <div class="foot__inner shell">
         <span>Wyrmwatch</span>
-        <span>Tailscale paths every 5 minutes, the router every minute, devices every 2, speed tests every 10</span>
+        <span>Tailscale paths every 5 minutes, the router every minute, devices every 2, Speedtest Tracker every 10</span>
     </div>
 </footer>
 

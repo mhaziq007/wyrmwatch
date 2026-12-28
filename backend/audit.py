@@ -50,6 +50,7 @@ EVENTS: Dict[str, Tuple[str, str]] = {
     "openwebui_changed": ("Changed Open WebUI settings", "info"),
     "ollama_changed": ("Changed Ollama settings", "info"),
     "speedtest_changed": ("Changed Speedtest Tracker settings", "info"),
+    "nativespeed_changed": ("Changed the dashboard's speed tests", "info"),
     "navidrome_changed": ("Changed Navidrome settings", "info"),
     "explo_changed": ("Changed Explo settings", "info"),
     "authelia_changed": ("Changed Authelia settings", "info"),
