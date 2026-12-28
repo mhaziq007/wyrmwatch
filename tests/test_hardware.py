@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 import alerting
 import inventory
 import main
+import report_shape
 
 GB = 1024 ** 3
 HOUR, DAY = 3600.0, 86400.0
@@ -81,6 +82,37 @@ def test_a_mount_is_watched_once_it_has_been_there_a_day():
     inv.observe("griffin", node(), T0 + DAY)
     problem = inv.problems("griffin", node(mounts=("/",)))[0]
     assert problem["item"] == "mount:/mnt/media" and "is not mounted" in problem["title"]
+
+
+def test_a_drive_plugged_in_now_and_then_is_not_watched():
+    inv = learned(node(mounts=("/",)))
+    inv.observe("kraken", node(mounts=("C:\\", "F:\\")), T0)
+    inv.observe("kraken", node(mounts=("C:\\",)), T0 + HOUR)
+    inv.observe("kraken", node(mounts=("C:\\", "F:\\")), T0 + 7 * DAY)
+    assert items(inv, node(mounts=("C:\\",)), "kraken") == []
+
+
+def test_a_failed_read_does_not_restart_the_day():
+    inv = learned(span=HOUR)
+    inv.observe("griffin", node(mounts=()), T0 + 2 * HOUR)
+    inv.observe("griffin", node(), T0 + DAY)
+    assert items(inv, node(mounts=("/",))) == ["mount:/mnt/media"]
+
+
+def test_removable_media_is_never_watched():
+    stick = node(mounts=("C:\\", "F:\\"))
+    stick["disks"][1]["removable"] = True
+    assert items(learned(stick), node(mounts=("C:\\",))) == []
+    old = learned(node(mounts=("C:\\", "F:\\")))     # learned from an agent that did not say
+    assert items(old, node(mounts=("C:\\",))) == ["mount:F:\\"]
+    old.observe("griffin", stick, T0 + 3 * DAY)
+    assert items(old, node(mounts=("C:\\",))) == []
+
+
+def test_the_removable_mark_survives_the_report_check():
+    disk = {"mount": "F:\\", "total": 10, "used": 5, "percent": 50}
+    assert report_shape.clean({"disks": [{**disk, "removable": True}]})["disks"][0]["removable"] is True
+    assert "removable" not in report_shape.clean({"disks": [{**disk, "removable": "no"}]})["disks"][0]
 
 
 def test_no_disks_at_all_is_a_failed_read_not_missing_mounts():

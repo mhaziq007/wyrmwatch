@@ -11,8 +11,8 @@ Learning, with nothing to set up:
            size), unless an expected size is set for them.
   threads  the most logical CPUs it has reported.
   GPU      watched once it has been reported for an hour.
-  mounts   each watched once it has been reported for a day, so a USB stick
-           plugged in for an afternoon is not.
+  mounts   each watched once it has been in every report for a day. USB sticks
+           and memory cards (which the agent marks removable) never are.
 
 "Accept" takes the machine as it is now (a stick removed on purpose, a disk
 retired). An expected memory size can be set for a machine that was already
@@ -130,10 +130,26 @@ class Inventory:
         gpu = _gpu_name(device)
         if gpu:
             self._seen(host, "gpu", now, None, gpu)
-        for mount, disk in _mounts(device).items():
+        mounts = _mounts(device)
+        if mounts:   # none at all: the agent could not read them this time
+            self._forget_passing_mounts(host, mounts)
+        for mount, disk in mounts.items():
+            if disk.get("removable"):
+                continue
             total = disk.get("total")
             self._seen(host, f"mount:{mount}", now,
                        float(total) if isinstance(total, (int, float)) else None, str(disk.get("device") or "")[:120])
+
+    def _forget_passing_mounts(self, host: str, mounts: Dict[str, dict]):
+        """Drop removable media, and mounts gone before they were watched: a drive
+        plugged in twice, a week apart, has not been there for a week."""
+        items = self.items.get(host) or {}
+        for item in [i for i in items if i.startswith("mount:")]:
+            disk, record = mounts.get(item[len("mount:"):]), items[item]
+            passing = disk is None and record["last"] - record["first"] < MOUNT_WATCH_AFTER
+            if passing or (disk and disk.get("removable")):
+                del items[item]
+                self.changed = True
 
     # --- Problems ----------------------------------------------------------------
 

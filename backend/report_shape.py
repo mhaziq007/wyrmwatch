@@ -60,7 +60,7 @@ SHAPE = {
             "processes": [{"pid": NUM, "name": str, "container": str, "mem": NUM}]},
     "vpns": {"tailscale": bool, "openvpn": bool},
     "disks": [{"device": str, "mount": required(str), "total": required(NUM), "used": required(NUM),
-               "free": NUM, "percent": required(NUM)}],
+               "free": NUM, "percent": required(NUM), "removable": bool}],
     "drives": [{"name": required(str), "model": str, "serial": str, "wwn": str, "protocol": str,
                 "capacity": NUM, "temp": NUM, "power_on_hours": NUM, "passed": bool, "checked": NUM,
                 "counts": {"reallocated": NUM, "pending": NUM, "uncorrectable": NUM, "reported_uncorrectable": NUM,
